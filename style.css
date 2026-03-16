@@ -1,0 +1,12 @@
+.row::-webkit-scrollbar{
+display:none;
+}
+
+.movie{
+transition: transform 0.3s;
+}
+
+.movie:hover{
+transform: scale(1.15);
+z-index:10;
+}

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Movie Explorer</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+
+.fade-in{
+animation:fadeIn 0.8s ease-in;
+}
+
+@keyframes fadeIn{
+from{
+opacity:0;
+transform:translateY(20px);
+}
+to{
+opacity:1;
+transform:translateY(0);
+}
+}
+
+.modal-animation{
+animation:zoomIn 0.4s ease;
+}
+
+@keyframes zoomIn{
+from{
+transform:scale(0.6);
+opacity:0;
+}
+to{
+transform:scale(1);
+opacity:1;
+}
+}
+
+</style>
+</head>
+
+<body class="bg-gray-100 flex flex-col min-h-screen">
+
+<header class="bg-black text-white shadow-lg">
+
+<div class="max-w-7xl mx-auto flex justify-between items-center p-4">
+
+<h1 class="text-2xl font-bold">🎬 CINEXPLORE</h1>
+
+<nav class="space-x-6">
+<a href="#" class="hover:text-gray-300">Home</a>
+<a href="#" class="hover:text-gray-300">Movies</a>
+<a href="#" class="hover:text-gray-300">Top Rated</a>
+<a href="#" class="hover:text-gray-300">Contact</a>
+</nav>
+
+</div>
+
+</header>
+
+<div class="flex flex-wrap justify-center gap-3 p-4">
+
+<input id="searchInput" type="text"
+placeholder="Search movies..."
+class="border p-2 rounded w-60">
+
+<select id="genreFilter" class="border p-2 rounded">
+<option value="">All Genres</option>
+<option>Action</option>
+<option>Sci-Fi</option>
+<option>Drama</option>
+<option>Fantasy</option>
+<option>Adventure</option>
+</select>
+
+<select id="yearFilter" class="border p-2 rounded">
+<option value="">All Years</option>
+<option>1997</option>
+<option>1999</option>
+<option>2000</option>
+<option>2008</option>
+<option>2010</option>
+<option>2014</option>
+<option>2018</option>
+<option>2019</option>
+<option>2021</option>
+<option>2022</option>
+</select>
+
+<select id="ratingFilter" class="border p-2 rounded">
+<option value="">All Ratings</option>
+<option value="5">5 Stars</option>
+<option value="4">4 Stars & above</option>
+<option value="3">3 Stars & above</option>
+</select>
+
+<button onclick="applyFilters()"
+class="bg-black text-white px-4 py-2 rounded hover:bg-gray-800">
+Search
+</button>
+
+</div>
+
+<div id="movieContainer"
+class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 p-6">
+</div>
+
+<div id="pagination"
+class="flex justify-center items-center gap-2 pb-10 flex-wrap">
+</div>
+
+<div id="modal"
+class="fixed inset-0 bg-black bg-opacity-70 hidden justify-center items-center">
+
+<div class="bg-white p-4 rounded modal-animation w-3/4 md:w-1/2">
+
+<button onclick="closeModal()" class="text-red-500 font-bold float-right">
+X
+</button>
+
+<iframe id="trailerFrame"
+class="w-full h-64 mt-4"
+src=""
+allowfullscreen></iframe>
+
+</div>
+
+</div>
+
+<div id="detailsModal"
+class="fixed inset-0 bg-black bg-opacity-70 hidden justify-center items-center">
+
+<div class="bg-white p-6 rounded modal-animation w-96">
+
+<button onclick="closeDetails()" class="float-right text-red-500 font-bold">
+X
+</button>
+
+<h2 id="detailTitle" class="text-xl font-bold mb-2"></h2>
+
+<p id="detailGenre"></p>
+<p id="detailYear"></p>
+
+<p id="detailDesc" class="mt-2"></p>
+
+</div>
+
+</div>
+
+<footer class="bg-black text-white text-center p-4 mt-auto">
+
+<p>© 2026 Movie Explorer | Built with HTML, CSS & JavaScript</p>
+
+<p class="text-sm text-gray-400 mt-1">
+Responsive Movie Listing UI Project
+</p>
+
+</footer>
+
+<script>
+
+const movies=[
+
+{title:"Inception",genre:"Sci-Fi",year:2010,rating:4,
+poster:"https://image.tmdb.org/t/p/original/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg",
+trailer:"https://www.youtube.com/embed/YoHD9XEInc0",
+description:"Dream technology thief."},
+
+{title:"Avengers Endgame",genre:"Action",year:2019,rating:5,
+poster:"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIALAAvAMBIgACEQEDEQH/xAAcAAACAgMBAQAAAAAAAAAAAAAFBgQHAgMIAQD/xABJEAACAQIFAQUEBAwEBQIHAAABAgMEEQAFEiExQQYTIlFhMnGBkRShsfAHCCMzNEJScnSzwdEVYuHxJFNzkrLD4hYlNUNjgqL/xAAZAQADAQEBAAAAAAAAAAAAAAACAwQFAQD/xAAoEQACAgEEAgEEAgMAAAAAAAABAgADEQQSITEiQRMyUWHwFCMFkdH/2gAMAwEAAhEDEQA/AMvxi1LVOTekM5PzT+2KvpZ3XuRCpEWkJJIFOnVpNh774t/8OlOKutyyK3janmCn1um2A+VZbSU34OKiSthaGaGneoCuLHWbhfiSVt78WVr4qf3uGMYyZXajVMy97EkdrAO4Uk9ecF8iyTxTV2YOafLozpbT7Ur/ALCeZPnwOT0B97PZQrwPmGYfkqFWuz2u8jf8uO/JPnwOT0BPUx/xqT6PNBHT0xZYKWY953VESb6TbkudiW33vfnGglfGWmfqNQPpSfZfTTdp82pqRdFLTKe7iiBsqKNyqX9pyLk33JuTgvUHIoKSjeWlvRGISU06wqZHdbiWCa1rng36cjbbEiJKTJsvlmqopYqZpY2NJ3w76mq4WsSl+VI3v5XG1hhenkSonnzvNoY44J5C8VJHdfpDcH3KDy3U7DrpPdv8s4USMLjjszTlOWq3cT1q61lfTTQFrGpbe/qIxbc+hA33BHtFC9PpSSQPUSr42VdICjYAKPZW2wGIXZo5rn3baBaedaeaOFpZJWQEQxgBbIlrXAYBRwLjBDtlT0a1601HGVCAFyzks1zy1zzjN1moZ7As2v8AG6UKdx7kDLcsacgLLTRki95Zgu3ra/rgo8f0cmMVFLM1rn6PKHtc+XTBzsclfTUkaU9VHDTQr7Igjuf/ANtNz88RM+f6RWSVFTJ3k2kJ3r86R09B6YkD84mnufdzEPtMwNbHGxPgjBBO+/3GB+RTT5VnFNWINSxyK1rEXAN7bjBrtMsWmOoR0Diy7n9X4c4A0dU71kKNpCFtj68/f3YrrWvIPuIsZyZYGfUIpM1n+jRokSMGi3NwDuDzzYj0wJrli1CaPa+8gA4bqPdhozqagVI6qqkhiVIYVeSRSRcrsB5mwvbywvyZz2fSGUzmoN9xIoC94xN/CDcAeh3vfFAtUAAmZ4rbP4i7UmaKoM50idlPhQW09Bq6n5+ePKAvWxGGpN3b2W6FhgjmyAI09M6ywsShOm2k2vuDxsCR8/PATUwYMGAYdQbYeuMZE4+QcT6gphHXTrImh1hlBXy8DYHZ5ApeDw//AGP/AFHw0hEncV8bX72CQSj9l9DbfHpgR2lgCtRGFCt6fx3PXW98LsQFCIIOYo/mmIfcHnGrEqeBibjGhImbpbGUykHqNBmC+0MdvR+wv7oxxFbS+/Q47dj9hf3RgJ2Dezv6BP8Ax1X/AD5MFcCuzv6BP/HVf8+TBXHp6Vp+FWjNVmeVyBwpiie+3Qsov9mA3aGoy+XIo8tab/g4ZFesqE0/lCNxCm3iYmzE8LYE+RN/hSRkr8vq5ao09HFBLHMVALyFiulEB/WNjv0Fz5XUJ8q+lVYjzepjoIaSDvWooUdnpYTwdxYm7KW31G5PO2NTTqpRS0k1F5A2LB8ENVn1RGUgaKgpvAI4LHuUsWYICRrbSCx5Y2JwfzKoocpo5KGmijanhFpaUysFzKCZEtKhN7MCgO3HzxkGy3JKCvSOQoosojMivNFULdA6AldaukhYHpY+7AKZ1re5rsyDChQCGgojISZFUBAA3RNhqYe0bgb3IqLBzk8KP39/3IgNvA5Yz7Mq9sxc53nrsaW5FJSh7GUA7KCP1Qdi3J4Bv7ICoraivrDU1bX1DSqrYKotYKLcC3TjjE/tHT1JnM1YwdylgqLZFS1hpA4AHA9MBadGkjZAd1JHw8/v5jAFsnA6mpptNsG49mOn4MKlU7UIX8Jmgli9+2of+GNOZHvu0FUCQWWTSb84F5FK1LnNBOGMYWdNTW9nfc+6xONdbW5VV587RtH3byncknwjqSfTGbrFxaG/E09LxmWNUVsOTZUur2nXYcDi5J9MVHnudVeazSO8xSlv4YQbA++2GXOJKifJJInmBhiDaNe7hf2dXBHrvzhElXcnm+JV8Z1lYzOnMbQPFZRJ7Ssx2b0OJOSQj6Q8k50BWVhfkWN/sH14jIIaeEzTLrkJ8EX26vT0w4dkMiTMMvNe1QJYqN9c0CKDIqWBDc3sTcXt0xXSASCYpsrGLMqSauGVR90qJHK6SFrkrpRBxx6eWMsw7BZHVlKtWKMAe87qTZ/IW4HwxPp66glhqHZ3l+kDuyjN4UN/LpewwPz+jyChpzGkE0bVQjuELEe0BYaeODc+uJbS3yEGVUorVgxfGUzUUVRFGWko2B06nv4gQRx14+ZwINMscp1qXjK7Mptudh08+n14N14ShyeSmproklaxRXtxpHHkDv8AEYEwMJIiDwLWI254+/njXo+gSC9B8hm7IXEM8sMrKsc8brduNViAb+82+OPM0h1KKWZTeMMEcrvYkkXHXcncH54g1MqksGAuvssD0/rjz6bK9MqO7SrHvpY3t6jyw/3JGGDxBdTSNGwKi6Nww3Hz+/uxEeMRrci+DcjiUNIjBgfaVuf9sQ6mn1LqgFx1Xy933+eEvWOxPZgOaAlrgbY7Tj9hf3RjjRnsGFuOhx2XF+bX3DGZaoU8Rgg3s7+gT/x1X/PkwVwK7O/oE/8AHVf8+TBXCp2VP+Gd2hzDJ5IzZ0jkZT5EFbYA1ebQ1nZaSKrzCKbOHXxSFG1mDWG7ksf1tfi9wtg7+Gz9Myr/AKUv2rhEpaeClplzLNRamIPcQhiDUkcgdQgPJ+A39ne06odOjN6/7Mi5mF7Ae5thiQRDNc31NDpAghOzVOgBbeYRQAC3pYb+yFzOoq6+uFXNP+VXZI18MaAcKAOBY2HkOMEqfO3mzF6irCEtGoVLAKqjhQOAANrcYiZvAiSy9wAkRsyoOF2vb6yPlhdjlzNPSaRa03nuGmqRnFFFOGKSoAkgv18z9/PAhYRQTkyTQa1YqYe9Go3PFrm3xtiNk9e9LMGK+ybn1wf7WZJTzVS01PRlawp4pmUHW19Ktq/zN8t8T3XGnA+8urHyE4mclOiCGpiBK3AYW4+9sCouyGY1wLU8tKkdt2Z2UAfLjBDs/V1FPTpSTpcsgLG2pgORtvaw3+HmcelgK/QXaSGnk1TS3/OMDcIp8hyfl6446CxfzPF9jcRQ7SUlXkmazZbUT9/3FgrI50kFQRpv78eUFO0k8cRTUzqTYAnrwPgMN/bjLhUBc0RTIZVGtgPL+liMDuyWVyVsUjJKIIw5WWXgogUE2J4uTz6YgsXZzKK1wQYGq4NDzGpgeEswjiLqRbfc77nnbBPLqyPLKmKppHCAPpRb31r1vfE2tyCOnq5KakmaeCRSxjLC0luSD56TqHu+OIuTZBPndGUDwQpG5EdRKSok5B0gA36G/F774bRYMTzpljmHaWSiqhXNTVXtwbRNTkANcG+xIFrH54B1VXRQQ/RKyNvpiEiR1csXvc7MGGnHlPQig7TQ0k1T+RijN5CukOxUi3W1r/G2MK3LKbNo5vok2qWnJvK2yve5077kgAm9uPPa/nBsbM9X41nEmZYctzmmpaSrzMwtG5iWTSGBZhe56kbfUbDAxu8heaORLPGzBj5WJBH9cSOzjZjkxnbKmjZpI7GYRMWUe82sPPp78ap89q++klq6sr3baQBEWaRut9XS/wB+mHrcyDElKbmy0GtVsmvxAhhax6jERKmzagwte+xsbdcHsvrsvzWsbuWWmrShSOQxgJN+8huL7fXxgZW5bTzh1T/gaxSbxttC54tf9Q+86T/lGDF5bruKspZefUgzSNDJdTtyD5riXTVgZrsbHEB4qkFqWaN0mh4jZbG1r/HzHpviKspvY7HHBqNpicQtmNEJlMsGzgcHr7/6fc466j/Nr+6McgUlay2Rxextc+WOv4vza/ujCdTtOGWdWDuzn6BP/HVf8+TBXArs7+gT/wAdV/z5MFcSwpV/4XzQwz5dW5nJ+ShSQLTKbNOxK2F+i+Z53AHNxTGaZxPm9Z31QebKiItgijgADgDpbFj/AIxH6fka/tRT/O6YqmKKUlTHuLWO/Hl15xfVaxQL6ET8QDlvcn0citI7GzJuAVIte17dcEJ6lKqzI1g4CEeRUWv8hf44CI7w6RGzRg7yKfFqF9zvbf32HrgzDQ0clQDlsj1Cy2/4YMFfV+yb+z79/jzgkv58xK13bcCbsmoo5KnvawOKCCzVUi38MYYX4B3scFKjtPSTZ5TyxxTAxxJGVADA23BUi5Itvex67nnGWdB6nJJWkrHpGWRozRqSijmwCDnqPkTzhQiy0ySosPidjZArbm5wvUebA/aNqV05WNmaVlRl9JU/RgzzVTljJEQdKDkA2O+/FtrYKdkhRZvSLllRG0NdDFeGFmKltr3Jte1/rt632zT1WXPDR0FJWVJpI/BNDAS9xuX7w9CeFWwsdvVdnzSQ5hBFmk84naQFgztqiBHQngg9R1HlicaryyI/+JvXLGWVP2RNXlqUdXVrDFCvtoRqOx5N7Bb+/g8bYUuysVNl82bZQa6CtWa1pUB0MRym48RsBsL7XwKm7W5jIP8ACM5rSkUbsrvGoXvVPVhtcHm/lzfkBs9rophBBT0v0RoPzf5TVc+Z2G/W+OWD5BPKTWvlGKtmjp89aRYhGtJTMGZd9ljPQ8b8ed8Ra3OTksNBTKkf0lYUkaOxKwrpuAbndrm5t0I88A8vrat3amZ5D9NjKNJKzSaQBcafMEgb7npjX2ziH+LTzRzySCVtak2AsTx6+7AoPjGTCezcuR3G2pzeslyqKogltTK8k1UbkNqksCB8iB+9c4WKLMI45KVKa8UnemWSZQLkLbSoHobm3qMS+y1XHVwyZe7kmeAb/wCcXAHl6f8Ab5Yz7O5Xm1NWyCejk+iRAk6ogdZttpv8DceXOKbLFUBopVLYxHuXLqGqtV5Wv0dHhYhzc2kIsraeDvx5kjfnAyLsDBPRCSnpA7EWE1RMQ7eZCqCq8c7nAqtz+rVkhW0XfsF78nSwBNmKqeTzvfDjkuXn6JNSU2aVsYp6jUKgyK2pdIB8IOwJ6WHGInuduZT8QAI7lc18NLFmCQZjTOq94Y46jSFmhkHKsR4W2II2A345tKzvLnkAqJTrkiQR1EiDcgAFX082KkX8uL+f3bRHlrM2hF2Xu0ljJH60QF2Hrp1i+Ps3mnmymLNKCqWQQRQB3iPiglVbHV5gqxuDzpN/LD6rMEGIdQu6v7wEhKzQpPcNFYwzKuooOeP1k3N16b+oInNqNqaouEsGGpSPZI8x5j1/rwchqIcwhdxH3UsY1T06C1h1kjHOni6/09nGeEGMU1QR3DAPFLe/d36j0PUf1GLii2LxM4jEWVNhZgcdpRfm09wxxvU0708rwyrZ1Nj1+z5jHZEXsL+6MQ2rtOJwGDezv6BP/HVf8+TBXArs7+gT/wAdV/z5MFcKhSkvxg49eZZBp3YRT7Xt1TCJkOWSVk0Ubsiq7eMGZBfba297/PfFgfh8hFRX5JEADKYZzF6sCnh+Iv8AEYqwOiMradPeAA2FrMNt/I+frfFtK5TH3h1kKwY+o59q+xf+HtBJDNTyvIutFjnVV9QLm/x34OFiPIs0lrDSwU7wytHrUPKBrUfs7+zzvx0xtKyThGgQzVUaaGjEZYsn7Qt03N7cYjVSf/LKTvoUDyyhWdiQ9rm/XgbdOSfh342QYMdbZW5BEasvhq8uyVxmM2l2kkRjUoXIPh1Em/hIUg7/ANbYi5DTPPndFU1ZUF3VlkkNgRoG9/L+2IOWyZj2jyZ8t7xWjpSHXhCSFN1B/W6EA36+8Tcj76cR0mYRujRyEIxGzBbXWxGxt/XbCgnkc+4+s7gABH0ZpXUxqqh8sqSWlZB3LrYLq5NyLWFvqxXfbijqqzM6epjp3jaRCWjkVQ6jzO/lh6qc5qIampmhUNRqnhAmUBCQelrkldPp5YrDNcyqM0nmkpGkfVcSOTbwny9On98QrXtMofb8fPufZlprJo6n6MwhKRQJcANIFUKd97G4+rHua08ZSBII2jaOJFsRbxAbg4FySNTNDEZDNDGu6E+AEm5I3w9ZrBSZplVPnFA5a9kqo/JujfHj5fGyoDODJ0AckSD2NyZs+zCKiOtKYXmkZAQyBSLgeRJP2+WGHtzR1aER5ZTwilS7GOyFedrqwONXYuN8qocxzZGEaqyQOzgm4NyVT/MSFuTwMTat8wkWerrqtHSQ6kAS1gQPqwjUk/JiPoq5JiZktLT1dc8capRzqwMsIJtIvLaQTe/oDuD0tuwyNXRZiJKeQvTO5DeC6qvnubbW+r44TcvlkbtZGQJFCzbFOnqfdtgnHqqcwZYZZQrlpG81TUCBf7fhhbcrzD06l2wo9wbn3eVFYlWkw78zkKGQqECnzPOHLKs8ztIoaOOjowhAJqDsxHwPiPp7sCqzLaenhaKY61qYwbE6nA3sbfWPQX4wEyeDOWl7zLxJOKYmwJF0uLXAP2DywNSl+xxG3oKDzzmHcw0JkNU9RM5zSollhkDm+nUST12FlYbDrxjR2AZaXLneRlCVLBpGJsVCXUAHoRdiSN7YE5rXNT0FNTwwTCRW1Tu22ojYKd/fe9uAOmJlFQx0kKVay93TF2jYmRdnYC5HmNh8t9sUbfEyFvK3I6EPZxm8EE4hrb1+WrLZJQ5M9IbcxufL9k3U9cBcxSKOKSnV4miimJWeP2TqFwV8kYWO/sk2PG+/tJVxZpNT0VCQKYKdo1/VVb29LkWv0vfC7X1Pc1KMFVolDRskZ8JjuFsDfyAIbzF8P0rMM5kmpADcTOpi76MKQ3fxXAXqQOV+r5XHljrSP2F/dGOU5QTGkiHVo0/lP20O6P7zwfUeeOrI/YX90YPWejJ1g3s7+gT/AMdV/wA+TBXAvs+rJRTB1ZSayqazDoZnI+rBTEcKUt+H2vGX5r2fkMetdExIvxun3+AwlZlQ0tbEuaZTZqWT87EbkpJby5scNH4yn6XkH/Tn+1MVz2cr3pxLAsjKjLuwPAvz8MWaV+dh6gmSCxWVZYgUkja622NvLEjtH9KqYUkqyzzC8qkABGjYC2w2FiD06+YxsnENUIyQkVTqKyybhGbpxfTe/QH4Y3RRs00dLJKfyZ5Xc6SdyL3uNzbpi1lDDmdHcGZHWvQzAxMVZ23Iw35JmbXeCSGKfXpaPVctAwPTqVPHX6jdWjyzu5pED7KTY25t1wcyOKWOcyxWBijLs7eyot1vYdNvXzwhq/HmWVWsowIzVkmXssIpYGNZWAqdUuruUNuo5U3J9QB05TsyASGiyOhWEs7BXmR7h3c23NuBcA/EjBLMKeuzGj/4BgGLHwRSHUy7XG/NubdfLjCeRNTSHWpSRG/WHUf7HCNo9xgbMaq/JMmoaJ6SOkerrFbRJV/SLBTbbw3sAel8Q8iMtHVVGWEO8MsTJdRbxC+n3b7fH5yc8r3rxDHQUsoDzCRTossTgfm7Dm3Hw64LT0XctDWS93rlBd40mDMOTew+PvxPY4RgRHaWvLEHiEsi709kK+BZIVVqoatbAXGjYC/PA2G/Njgdn1Uq0UdJDIHZwAtuNVuBjztHDDS5PJmzIHiaWPXTN4O9BDC46rvuCL2II88IMmY0Aa8bVCurXUuPF9XBwuzzfdGm1K8rmNkNI+W0ksb907sZFDxtdWkuUNr266iP3MaOz7aUr6upIREIC7e1v7J9LAG3G2NvZzMDnNJTRroiTLgFjhvfvCdbavfewt77Y1aZ6el7h1ZC0odg1+gsPd1wVSKeGjFJZAyHmAM7rJ8wzJpyXUrsCTz0Jv5nridk1ZDTzI8q3ROAraSPcemNtfTJPTCrAtIhCyf5h+qT9Y+AxDSlZ4ybkxnkE4vQYGAJn2IwPMKSvDVTPJH3zRM2pQW1WY8EnrxbEfMI0FQlJmBIhRVl0qdxqFz7jvjPJEikqPomlgxsVueDcWxH7SSFs4cyxd22gRsyj2iq6b/V9Qxy1BjiCtnG0z3OYII8115Wo7iZVNOQCDF0088g9eeMTcyyqljSaneKOKqiiaSLROS/huW6WK2tzYi3wx5S1MclPSRSqqyK6sHUWOoHY/E7e4k9Macwro6sZxK0WupnI0yNv3cKugsP3i3P+UYSH5VRPXU7ULMeeIOyadLtDM3hUHfqYzbUPeDZh63x1FXZnT5bDTmoZrzyCGFEQu0jkXsAPQEnyAJNhjk6BjT1CzX8QO6/tLww+Ix0/wBrI0agopoppoq6CoWWiaGLvmaUIwK6LjUCmsEXG1yCDvgtT6kKw73iKVDMql/ZUmxJ3J2xuxXXZikp81z2lzOmz+SSqp6mWozDLmpngBco8YKxOS0dtWk8hivnixcSQpRn4x0euuyJf/xTW9N0+/zxT0LGnBVm0yDpi4/xipAldkQbdWinUnyN03xUYofpEhI2J51YfWvGV7nIeydxOuphq1KF0nqvT4jBQx1FPRvFSzGMfnEFrqx546X6+eAeXytRVERHhby5thpSGQRLI7BSwulmA29d/Dwdj5fDGmOV5ngDI1dHmCUy1OXVL2WMCqopLeBgNyq8MvO4udvlFftFW1dItFExSI8wwgAE8E7Dr8cG66qoVSmir0RgQV1FL26nf4W9fhiDDT5jl0hzGBJo9cnhgJDSIv6pe+5v5X2Fr3viQqQcNzLEsBGQJFmjkoqSlnLXCsUlF7DSdxfrceLf0A95FPoOZRGGujSedCFp6mHwSv10tsb7AcgnyPXGvMsxf6WUlpIajvxZrp1tvbSRvfriRSy0NFl4zIUEcU63SCLUSrgW8RBNtjf7cJu+raJSqYXcYxjKNNGVq4Zsvgaz6VUFmU/qhd2t8AD543Sw5VRVEFW0r1zmJZhUVBN42IFgoK7WG9739QLYQcw7U1FbVu7qBJ1N7kf7Y2ZlnctdD3XeD8ogRrbeAC1vlt8cTmrkAxTMxJOZr7VZ5/jl4leSSEsG3vbYWG3nYb+t8LMeUNU1ZUagrKX46Cw+0jb1wxJSfREicwxtC2zSuxCx3/asCfqGGbLuzFTU0VRmED0bV8LxtEqVI7swgEOhY8XuTwN7W4wbALENk8xFjhkyy1o5I2Q3L6SR6b2w+0PaKmnyhjWRfTLxjVGX8aEEbg29GNr/ANsCKVf8QrpY54Q0UIJeenm1rffwhrC544vgdmE4y+svTokUZJOgEmx+PzwLLnkRtFu1seoTqq3IpqaQR/TaSaRrKJQGhAvzqG4Xrex+HOBxy+ppWIkpiUXYsu4998Lxq9TGE8gkb74aOxebRNbK8xdwF09xpY3YX3HyIPwOGrca+W6jgwsfB9yJSApmiBGHiQG4Nrbjz4ww9o8rXOMmjzamXTIpMVUFO6sOvx/v5YM1fY+iqLSZSv5VwUCai17+8415fHXdnq76NmkMixVCaJUYbNb9YHg+e3mRh9WoS0eMRqaDVznmV9lompXmnma60UZddr3ciy++18e/RSmVUVmvNLETI197FiwX3cH4YZe1eQtRVxpIAfoVS/fhr7svFr+fT68BaZGlo9lGvvZAovwNRwdVQ+TdFXOCgwYCeHezG3W/njqrNssXNaWFRUy0tRC4lgqYSC8L2IuAQQdmIIINwcc0tSymRSEI0vcG3U46ni/NqfQYVrBgjEnEU6Slyuk7QU1HmkzVmd62rIqgoEKaozGQAp8KFY9wfCSL7nhwxGjNPUgTII5O7dgGABswJDW9QQRiTiOdlFfjI3WvyEj/AJU/2pissvm19btx/r9/TFnfjIC9dkP/AEp/tjxWGUQCxk6EWAxVps7p6EWjVQO7bU55Jwby3MaSmgWnkmRZ3Firb36jT5G5FvO533OA6ROZrKpL9BY33+G+Jc2Rww18Mc1WhrWu5poiWKA+JSzdCQL28rHjFF1uwgShF4zHh4svykBV0VGZlA6lHDLTAgeyeC9iPFwAdt74xnpzVokk0gRgov4gPEeNyQPuecDMqpGW4jiTQTqK6ACCLbb/AD28vdg1mOXUNRl1K2ZQVbCQEqkRskSjlm0kbn47A7YndynMuqqTGTPMqyhS8bz0yrIp9tnvbYb26/f4Lf4ToTSVsH0ddMfdXZOACTcj48/HDJ2Kg0/So4KiafL5DeHvzqaNwRccA2It8sAfwgV0cuciJxaJYhErOPExHW3kCxHz+M+ncva2YWrbwAldOxZtV7D/ADY2w1Mi1CEjaMW9+MJkfvWhMZLatIHqP98awTa9rk9CeMOH1YMzWziONTnMf+ESQRm88y92oA8+flbBeklzmBIpqBY4IqeIolAST3kRtqDkf2I252xX9NPIsgtE7sns6VvfzP2YnUmYZgmaxzvE3eIdBjYWYDrcHrufdgXAPE6HjRkNasdBJRyl4focpVI39pUN2X5bi/mMK2d1LS1zsm+k25+rErO81knsTSSw1BtZiCt+Ottx/fA7LqGqzGtjhp4XaSRgBbe17WwOQsJVJPEj1cDQ1CtvaQB0NtiD5efl/tgjEYYo4aqDepRwWvyLeXwxcWedl6Coy+PLwul6OlEdNM0evRpFgTtcjbi314qeuyqTKys6Xkge2slbd2x/VN+em/W/xKa7EsXbKVQVsGjX2S7T/QO0FDJUSfkb6WufNSB9ZGLOznPstq6WKCWCGoiqGKlZGsBYdPXf6sURPSF6JaiIXRvZI6efy59xGN1HX5hJSiJi7IG1I6ncMOmBorw23MdrF+Rg7S5YMqpc1pBQEnXCdcIceID3/rD16+mEcZFLRDuWj0lWfe3JLHbBTsRn/wBMKJM7LURHwsv9uuLEr8vTM6ZZkUd4vtAeeNMOayMzEfCuVWUfV1VbGTCYkuGF20jpjouL80nuGKazrLBHJIskkIJJPtDb0xcsX5pPcMBqyCFxCXqDuzv6BN/HVf8APkwVwK7O/oE/8dV/z5MFcRzsor8ZEkVmQkf8qf8A8o8Vbl85hQX3t0xbH4w0YmzPIUbjup/tjxVqUxilEhGtCbG3TFenRvqnPcbckpVaCPNJmUU8MwDRk2aUKCSFP1XHX3YEZ1VOmdQ5sGUSSfnbL4S/HwuLDGZqiKWCFGaONV3AO3IPHvAxvqHghy+Y1cTTR93p8JswJtZh02Nvhh1leQWMuUDGB6hiOvpqetpp6lyy/RiSi7CVgRsW6EEi5A5B9cEMwzWqrqaHLG76OeVFEckLWSUXtu19gLgW43xXlM0s9O0EpPXQ3qeR8ecMNJmS1OXrSymWOenW0DhrEXIuvrfkfHCCodeY2sndlfcaoqipyRnWtVaVnTv5GGhlC2OyaSbM1wLt6bYrnPc2nzuufM5tnkJDKh8MY6BfSx+3DVXioHZNKissz1MoSnWUFyojHP8A4jCTGGiqSs1nSXwsSL73vfCql28zmoJJCmEckbvqyGqexemIBBHI8/twb/8Ah6CevqJQiSUToDCB7QZum3kdrnGnLchlpaSN52CtNdjvey25OJ0T/QqmjJZu6aOSMFtgf1xseemPO+7kepSul21gt3IPZeinFVWSlREYU0FHtzte9+Btzvb68YyUQHaOGZu91CESuykjSwYre4449MEKKQJn1WRJH3cyPMwBFn8Xh953va/njGgKSdppmLSmMKAHSTS6psFIF/Nr7W64UxwZM1RkTtHSVEslKZXvKHKhNAXfYWPHUeW3GGbs/SRUUtF9IS7QEllRtnazH42Jv8MCK5BPmxeKpp4YIHUBXbSQbA7BgLja221gMT5MwoKXMopqjMTrpm1oIUJOoXJDE9G4wt/PiPpQKMkQpmnaeoo6Coiiqn+kTSmSneqRSVUmw7uwsQB+0L36WwuZtmlVJR0dXaORCBHVJLHquwJGqx3sR04+WAPaqStmniqakNqqV75bbDS19gPIbbe7GmjzVBQLSsDrUcknzv8A05w+hUA6ktuQ8aOztI09OlPNTCn7/cKH1AHbS3JsDuNz5HEUU7ZTmZpqlCkcj28WxRuhwdySvgnSKqgChL6DEwBKFdre42uPT3YP9sKClz/LBmNPZZkjtJ6+R+/XHbq8eY7lVdgKituj0ZX9UkmU5klVCXSMnYp0Pli4uw/aT/F6cCchnA0k+nNz59fliqKF4q6lkoKtryqAAfP9lh6jriNleZV3ZisemVtGsoySDjY3BHocVri6uZOorIf8iWD+EKiamqy4Ld3N4kIPni0IvzSfujCC9ZTdr8g0xhfpUa61QdSPaUe/ph+i/NJ+6MT3ZAAPqKU5g7s7+gT/AMdV/wA+TBXArs7+gT/x1X/PkwVwiHKZ/D148zyNAoJ7idgT748VjVG9PHGp0NK6xm3rz9mLL/D+L5pkQDWPcz2/7o8VZFqkq6YIb6mLb/qkCx/pjRpb+oCcHcJRQ6pyrBtMdrdNrjc/P6xiZmNGHySeR2jRFCBELeJmO40r16X8rnGELByyyeK42N+Bv9W5+vnEPOKkySR0yE6Y7Nqv1/0/pgriTxL6doWTHoafLataITmY92jFgLbsL2+vHyUivMpVVA31Nf54HQiSoqlldWdiANz0AsD8hhgoirRMZEv3l7lB54T8eBK9OwZuupr7S1yucup1kLRxRs4W3Vj/AO3AGvpwZ4yisyS2KA+vT54JZ6NWYgeECKMIn2/PfGvKCk9bHEw1LGe9VS29x0+zHtm1MRbsLL2HomNlcGnyuLvEAeFCdIsSUP2/2wMrZ++kipw66InVNwOll2PPA6Yh5lmbmpV1umkkW9/++Ibd5KkapqUDcEj14+RwlFCr5S7UPkgL6m2jzOpo3FRGsTyqmi7ruy3v/pjeuZSxxpIsdOZLkkgbkarjr5j5YhT5a0ESOb/lPq+/9MRKZ3jtdyC6/rkgLbp68fXhThT1JwwBw4hFaKqqQamTTuoXZrAAdB5Yzyx/ooSbRCyRtaMsqtqb9mx9rn5+WPIZpI1anLa0e1m5VvP3WscTaWjjlaOQKwKW9dNuLYXUfLyli1hh/Wep528dK2sB0sNdyild1JJ4+PTC/l+R1WZ1K09H4n1WUsLcdMHM5oZSsZvsAAtuo+98HuxZpaCWOJYhNLLINW26L8Ot7W4xYwCL4zPerL5ME9irRyZjl1UQkqsHAPmtwQPn9WD8GaCBGQsuknSY/T19PljVJltTS9pmrH7poZizS6UAtz4eSb73vgTmiP3gjgRixcaUsLPzx6+lj/c0YNgwLE21mYZhlrw1RqqV7SoQVI4PoR9+uNuZCmzfKXZhpmhUnblD5e48ffbV/iHfAa5ALoNUaqQE3I4PtW5918As3qJI0d4WKyC6yoOGB5948vh8FYamzI6nW+O+kk8OIf7BZrNTVq04cLMD+TubAnqL+vI9RjoeL80n7oxydlOYPS1VPUoNWh1YjzF9jbHWMX5tf3Rg9UQcETJxgwd2d/QJ/wCOq/58mCuBXZ39An/jqv8AnyYK4knZSP4wur/EcjZNysM5/wD6TFYxuAyyDmRLD/KcWh+MF/8AU8iu1vyM/wBse39MVjDFH3w1Hwncf1H39MX6flYJhKi1C4fwk8KecbFywd8zzSFlY3ItvfEOlJi16SRp4I5xPEpMNyxv+ziwrkQ0swZN+hosYCgCwvghl7Aw9zGGZiuoro346ffz9+BKVBeM6202U3K/Z9mNiV82vuoY2MhIB8elU3uNTcsbnf8ApiS04OJeL9o8YYmy2CqqVnkj7x5Iz3sRBXQwJF+ltrH4nAyamp8prZYo0aNiqyA6id7DqfsxIpMxijIK6AxN/CLbe7pz9eNtU1PXuGqZ6hNQsojKjceZZT9xgXDYXHsxFVuHLGBa7up9NQx8DEaivQ+X9vjht7Gt2cajqBmzQKyupi706bjSSR9Y+IwvUtBR91WGpacQa3UBCPZUkA8c7Y8TIKIIUY1skiElu7KEX/7TtfCrULjxjjqwODH2WfsZ3mgvQyKq2S7eEgi/U9Lc/wCb0wtUklAEqYI2ojH30qxd3vf8oLHVwosbeVt+dQC/V5LQyxzWetE2lii60KlgCNxpub6enQjGTdmsu0gST1geI/lHDJ4jx4Rp2GojnocIWpgR+YFmpDDGTHZKjKYX100lOHvyWIsCPD8b2P29cLlHmIqWliEUbDXpVo72b3Am97Dj1GIVVkWWG+hq8GU7HvEG59y8b4whyOliChqiulnOx+jlUBWw6FT0tfDX0754HMLT6z4jnPEPE05gC6wj7qAx69DY/wBMFZUo6iCmqojFFWRjkNb4/frhYGXUtNIrSS10jN+oWUG+kEgjT/mX44kSCKoKxxtPHdgWMzBm3IAtcDzvgkDbeevvKP5iE5Mm5jXyHvO+IaxvqBAPXf67/wBsB66spKtWR5FBYXDA29N9/sxJmSjbTMBU6VJPeMy2t6grbr9eFKoZo6ySIC+9rkhueR798PWsdYiLtWTnb7ngrO7mMDoqFWNiRYk3ta3z6bbg9cSnaOeyzjYiynyH+mA+YSGUiWR3apv4nI59588b6GqRomWQXIF/d/ph6YI2tM8uR1MazKK7LFjqViaahPiEqfqK3Rh0+O3kcdbxfm19wxzPleayd7bvWBta4NsdMRfmk9wxFqavjwAeJxWzB3Z39An/AI6r/nyYK4FdnP0Cf+Oq/wCfJgriWFP/2Q==",
+trailer:"https://www.youtube.com/embed/TcMBFSGVi1c",
+description:"Final Avengers battle."},
+
+{title:"Interstellar",genre:"Sci-Fi",year:2014,rating:4,
+poster:"https://m.media-amazon.com/images/I/61wrhEawgQL._AC_UF894,1000_QL80_.jpg",
+trailer:"https://www.youtube.com/embed/zSWdZVtXT7E",
+description:"Journey through space."},
+
+{title:"Joker",genre:"Drama",year:2019,rating:4,
+poster:"https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/8971ab4e-777c-4897-b797-ddc3448e6bda/dd3psy0-338e175b-e77f-4704-aade-a79b7a73d1c1.jpg?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7InBhdGgiOiIvZi84OTcxYWI0ZS03NzdjLTQ4OTctYjc5Ny1kZGMzNDQ4ZTZiZGEvZGQzcHN5MC0zMzhlMTc1Yi1lNzdmLTQ3MDQtYWFkZS1hNzliN2E3M2QxYzEuanBnIn1dXSwiYXVkIjpbInVybjpzZXJ2aWNlOmZpbGUuZG93bmxvYWQiXX0.UPuFY14jBVmWXAICNSQuD0YVAvu3sG52gUY64wcr_Dg",
+trailer:"https://www.youtube.com/embed/zAGVQLHvwOY",
+description:"Origin of Joker."},
+
+{title:"The Batman",genre:"Action",year:2022,rating:4,
+poster:"https://m.media-amazon.com/images/M/MV5BMmU5NGJlMzAtMGNmOC00YjJjLTgyMzUtNjAyYmE4Njg5YWMyXkEyXkFqcGc@._V1_.jpg",
+trailer:"https://www.youtube.com/embed/mqqft2x_Aa4",
+description:"Dark detective story."},
+
+{title:"Black Panther",genre:"Action",year:2018,rating:5,
+poster:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSdWtjH_Y30ZZ7MGVAnIaZx-alHMTxyqiZTPA&s",
+trailer:"https://www.youtube.com/embed/xjDjIWPwcPUhttps://image.tmdb.org/t/p/original",
+description:"King of Wakanda."},
+
+{title:"Spider-Man No Way Home",genre:"Action",year:2021,rating:5,
+poster:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSMu87Tjp36pRlV0SCCG-XKPaYneXrxRS0C7w&s",
+trailer:"https://www.youtube.com/embed/JfVOs4VSpmA",
+description:"Multiverse chaos."},
+
+{title:"Iron Man",genre:"Action",year:2008,rating:4,
+poster:"https://posterspy.com/wp-content/uploads/2018/11/Iron-Man-18x24-Mark-III-small-1.jpg",
+trailer:"https://www.youtube.com/embed/8ugaeA-nMTc",
+description:"Tony Stark becomes Iron Man."},
+
+{title:"Matrix",genre:"Sci-Fi",year:1999,rating:5,
+poster:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0ErtaYA0YL18ugo2CR2lf8TJKcYpAhvA-5A&s",
+trailer:"https://www.youtube.com/embed/vKQi3bBA1y8",
+description:"Reality simulation."},
+
+{title:"Avatar",genre:"Sci-Fi",year:2009,rating:5,
+poster:"https://i.pinimg.com/736x/f3/f0/4a/f3f04a485eaad60915d70bb3df8e6440.jpg",
+trailer:"https://www.youtube.com/embed/5PSNL1qE6VY",
+description:"Pandora adventure."},
+
+{title:"Gladiator",genre:"Drama",year:2000,rating:5,
+poster:"https://i.etsystatic.com/41550326/r/il/3504e2/5613837548/il_1080xN.5613837548_h4eh.jpg",
+trailer:"https://www.youtube.com/embed/owK1qxDselE",
+description:"Roman revenge story."},
+
+{title:"Titanic",genre:"Drama",year:1997,rating:5,
+poster:"https://m.media-amazon.com/images/I/61ovVhmbzKL._AC_UF894,1000_QL80_.jpg",
+trailer:"https://www.youtube.com/embed/kVrqfYjkTdQ",
+description:"Historic love story."},
+
+{title:"The Dark Knight",genre:"Action",year:2008,rating:5,
+poster:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT-7xDQlmRezVzNQE-HDcCBzqhFBvTD5O9aEw&s",
+trailer:"https://www.youtube.com/embed/EXeTwQWrcwY",
+description:"Batman vs Joker."}
+
+];
+
+let currentPage=1;
+const moviesPerPage=4;
+let filteredMovies=[...movies];
+
+const container=document.getElementById("movieContainer");
+const pagination=document.getElementById("pagination");
+
+function displayMovies(list){
+
+container.innerHTML="";
+
+let start=(currentPage-1)*moviesPerPage;
+let paginated=list.slice(start,start+moviesPerPage);
+
+paginated.forEach(movie=>{
+
+let stars="⭐".repeat(movie.rating);
+
+container.innerHTML+=`
+
+<div class="bg-white rounded shadow p-3 hover:scale-105 hover:shadow-2xl transition fade-in">
+
+<img src="${movie.poster}" class="w-full h-60 object-cover rounded">
+
+<h2 class="font-bold text-lg mt-2">${movie.title}</h2>
+
+<p class="text-gray-600">${movie.genre} | ${movie.year}</p>
+
+<p class="text-sm">${movie.description}</p>
+
+<p class="mt-2 text-yellow-500">${stars}</p>
+
+<button onclick="openModal('${movie.trailer}')"
+class="mt-2 bg-black text-white px-3 py-1 rounded">
+Watch Trailer
+</button>
+
+<button onclick="showDetails('${movie.title}','${movie.description}','${movie.genre}','${movie.year}')"
+class="mt-2 ml-2 bg-blue-500 text-white px-3 py-1 rounded">
+Details
+</button>
+
+</div>
+
+`;
+
+});
+
+setupPagination(list);
+
+}
+
+function setupPagination(list){
+
+pagination.innerHTML="";
+
+let pages=Math.ceil(list.length/moviesPerPage);
+
+pagination.innerHTML+=`
+<button onclick="prevPage()" class="px-3 py-1 border rounded">Previous</button>
+`;
+
+for(let i=1;i<=pages;i++){
+
+pagination.innerHTML+=`
+<button onclick="changePage(${i})" class="px-3 py-1 border rounded">${i}</button>
+`;
+
+}
+
+pagination.innerHTML+=`
+<button onclick="nextPage()" class="px-3 py-1 border rounded">Next</button>
+`;
+
+}
+
+function changePage(page){
+currentPage=page;
+displayMovies(filteredMovies);
+}
+
+function prevPage(){
+if(currentPage>1){
+currentPage--;
+displayMovies(filteredMovies);
+}
+}
+
+function nextPage(){
+
+let pages=Math.ceil(filteredMovies.length/moviesPerPage);
+
+if(currentPage<pages){
+currentPage++;
+displayMovies(filteredMovies);
+}
+
+}
+
+function applyFilters(){
+
+let search=document.getElementById("searchInput").value.toLowerCase();
+let genre=document.getElementById("genreFilter").value;
+let year=document.getElementById("yearFilter").value;
+let rating=document.getElementById("ratingFilter").value;
+
+filteredMovies=movies.filter(movie=>
+
+movie.title.toLowerCase().includes(search) &&
+(!genre || movie.genre===genre) &&
+(!year || movie.year==year) &&
+(!rating || movie.rating>=rating)
+
+);
+
+currentPage=1;
+displayMovies(filteredMovies);
+
+}
+
+function openModal(link){
+
+document.getElementById("modal").classList.remove("hidden");
+document.getElementById("modal").classList.add("flex");
+
+document.getElementById("trailerFrame").src=link;
+
+}
+
+function closeModal(){
+
+document.getElementById("modal").classList.add("hidden");
+document.getElementById("modal").classList.remove("flex");
+
+document.getElementById("trailerFrame").src="";
+
+}
+
+function showDetails(title,desc,genre,year){
+
+document.getElementById("detailsModal").classList.remove("hidden");
+document.getElementById("detailsModal").classList.add("flex");
+
+document.getElementById("detailTitle").innerText=title;
+document.getElementById("detailGenre").innerText="Genre: "+genre;
+document.getElementById("detailYear").innerText="Year: "+year;
+document.getElementById("detailDesc").innerText=desc;
+
+}
+
+function closeDetails(){
+
+document.getElementById("detailsModal").classList.add("hidden");
+document.getElementById("detailsModal").classList.remove("flex");
+
+}
+
+displayMovies(filteredMovies);
+
+</script>
+
+</body>
+</html>
